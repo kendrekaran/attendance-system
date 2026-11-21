@@ -1,6 +1,6 @@
 # Student Attendance System
 
-A small attendance website for a class. It stores students and each day's present or absent mark in MySQL, shows each student's attendance percentage, and downloads the report as an Excel file. A plain Java program serves one HTML page on your own computer with the JDK's built-in HTTP server. It uses no web framework.
+A small attendance website for a class. It stores students and each day's present or absent mark in MySQL, shows each student's attendance percentage, and downloads the report as an Excel file. A Spring Boot program serves one HTML page on your own computer. JDBC stays in the `Database` class, using the MySQL connector.
 
 The teacher logs in first. The default login is username `admin` and password `admin123`. Logout is in the top bar. After login the page has three tabs:
 
@@ -38,15 +38,15 @@ Connection settings live in `db.properties` in this folder: `localhost`, port `3
 From this folder:
 
 ```
-mvn -q exec:java
+mvn spring-boot:run
 ```
 
 Then open http://localhost:8080 in a browser and log in as `admin` / `admin123`. The terminal prints whether MySQL connected. Press Ctrl+C to stop the server.
 
-To use another port, pass it as an argument:
+`mvn -q exec:java` starts the same program. To use another port:
 
 ```
-mvn -q exec:java -Dexec.args="9090"
+mvn spring-boot:run -Dspring-boot.run.arguments=9090
 ```
 
 The server only listens on this computer (127.0.0.1), so other machines cannot open the page.
@@ -87,8 +87,9 @@ Export to Excel downloads `attendance.xlsx`, or `attendance-division-A.xlsx` whe
 
 All classes are in the `attendance` package.
 
-- `Main` registers the hooks and starts the server.
-- `WebServer` serves the page and the JSON requests it makes, and checks the login session.
+- `Main` starts Spring Boot.
+- `AttendanceApplication` registers the hooks and opens the database from `db.properties`.
+- `AttendanceController` serves the page and the JSON requests it makes. `LoginFilter` checks the login session.
 - `Database` runs every query with `PreparedStatement` and checks passwords.
 - `StudentRecord` holds one row and works out the percentage.
 - `ExcelExporter` builds the workbook with Apache POI.

@@ -18,14 +18,16 @@ import org.apache.poi.ss.usermodel.Sheet;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.boot.SpringApplication;
+import org.springframework.context.ConfigurableApplicationContext;
 
 /**
- * Starts the real HTTP server on a free port. MySQL is replaced by an in-memory
+ * Starts the Spring Boot site on a free port. MySQL is replaced by an in-memory
  * {@link Database} subclass, or by one that is always down.
  */
 class WebServerTest {
     private final HttpClient client = HttpClient.newHttpClient();
-    private WebServer server;
+    private ConfigurableApplicationContext server;
     private String base;
     /** Sent with every request, so tests act as a logged-in teacher. Set to null to test the login. */
     private String cookie;
@@ -33,8 +35,11 @@ class WebServerTest {
     @AfterEach
     void stop() {
         if (server != null) {
-            server.stop();
+            server.close();
+            server = null;
         }
+        AttendanceApplication.testDatabase = null;
+        AttendanceApplication.testHooks = null;
     }
 
     @Test
@@ -48,7 +53,9 @@ class WebServerTest {
         assertTrue(page.body().contains("Export to Excel"));
         assertTrue(page.body().contains("Teacher Login"));
 
-        assertEquals(404, get("/../db.properties").statusCode());
+        HttpResponse<String> outside = get("/../db.properties");
+        assertTrue(outside.statusCode() == 400 || outside.statusCode() == 404);
+        assertFalse(outside.body().contains("password"));
         assertEquals(404, get("/nope").statusCode());
     }
 
@@ -379,34 +386,37 @@ class WebServerTest {
 
     @Test
     void jsonEscapesQuotesAndMarkup() {
-        assertEquals("\"a\\\"b\\\\c\"", WebServer.json("a\"b\\c"));
-        assertEquals("\"\\u003cscript\\u003e\"", WebServer.json("<script>"));
-        assertEquals("\"line\\nnext\"", WebServer.json("line\nnext"));
+        assertEquals("\"a\\\"b\\\\c\"", ApiText.json("a\"b\\c"));
+        assertEquals("\"\\u003cscript\\u003e\"", ApiText.json("<script>"));
+        assertEquals("\"line\\nnext\"", ApiText.json("line\nnext"));
     }
 
     @Test
     void exportFileNameKeepsOnlySafeCharacters() {
-        assertEquals("attendance.xlsx", WebServer.exportFileName("All"));
-        assertEquals("attendance-division-A.xlsx", WebServer.exportFileName("A"));
-        assertEquals("attendance-division-B2.xlsx", WebServer.exportFileName("B\"2;"));
-        assertEquals("attendance.xlsx", WebServer.exportFileName("\"\";"));
+        assertEquals("attendance.xlsx", ApiText.exportFileName("All"));
+        assertEquals("attendance-division-A.xlsx", ApiText.exportFileName("A"));
+        assertEquals("attendance-division-B2.xlsx", ApiText.exportFileName("B\"2;"));
+        assertEquals("attendance.xlsx", ApiText.exportFileName("\"\";"));
     }
 
     @Test
     void parseFormDecodesPlusAndPercent() {
-        assertEquals("Asha Rao", WebServer.parseForm("name=Asha+Rao").get("name"));
-        assertEquals("A&B", WebServer.parseForm("division=A%26B").get("division"));
-        assertEquals("", WebServer.parseForm("roll=").get("roll"));
+        assertEquals("Asha Rao", ApiText.parseForm("name=Asha+Rao").get("name"));
+        assertEquals("A&B", ApiText.parseForm("division=A%26B").get("division"));
+        assertEquals("", ApiText.parseForm("roll=").get("roll"));
     }
 
-    private void start(Database database, HookManager hooks) throws Exception {
+    private void start(Database database, HookManager hooks) {
         if (server != null) {
-            server.stop();
+            server.close();
         }
-        server = new WebServer(database, hooks);
-        server.start("127.0.0.1", 0);
-        base = "http://127.0.0.1:" + server.getPort();
-        cookie = "session=" + server.startSession("admin");
+        AttendanceApplication.testDatabase = database;
+        AttendanceApplication.testHooks = hooks;
+        SpringApplication app = new SpringApplication(AttendanceApplication.class);
+        server = app.run("--server.port=0", "--server.address=127.0.0.1");
+        String port = server.getEnvironment().getProperty("local.server.port");
+        base = "http://127.0.0.1:" + port;
+        cookie = "session=" + server.getBean(SessionStore.class).startSession("admin");
     }
 
     private HttpRequest.Builder request(String path) {
@@ -423,7 +433,7 @@ class WebServerTest {
 
     private HttpResponse<String> post(String path, String form) throws Exception {
         HttpRequest request = request(path)
-                .header(WebServer.REQUEST_HEADER, WebServer.REQUEST_HEADER_VALUE)
+                .header(PageHeaderFilter.HEADER, PageHeaderFilter.VALUE)
                 .header("Content-Type", "application/x-www-form-urlencoded")
                 .POST(HttpRequest.BodyPublishers.ofString(form))
                 .build();

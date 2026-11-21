@@ -4,7 +4,7 @@ package attendance;
  * Stops an add or an edit when the name, roll number, or division is blank.
  * <p>
  * It is registered first in Main, so a bad form is rejected before anything else runs.
- * Throwing IllegalArgumentException is how a hook says "no": WebServer catches it and
+ * Throwing IllegalArgumentException is how a hook says "no": the website catches it and
  * sends the message (for example "Name cannot be blank.") back to the page.
  */
 public class ValidationHook implements Hook {

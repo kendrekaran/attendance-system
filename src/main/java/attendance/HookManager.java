@@ -8,10 +8,10 @@ import java.util.Objects;
  * Runs registered hooks from first to last.
  * If one throws {@link IllegalArgumentException}, later hooks are not called.
  * <p>
- * WebServer only talks to this class, never to each hook. That way new hooks can be added
- * in Main without changing WebServer. Every method below is the same pattern: loop over
- * the list and call the same method on each hook. If a hook throws, the loop stops and the
- * exception goes back to WebServer, which shows the message on the page.
+ * The website only talks to this class, never to each hook. That way new hooks can be added
+ * in AttendanceApplication without changing the controller. Every method below is the same
+ * pattern: loop over the list and call the same method on each hook. If a hook throws, the
+ * loop stops and the exception goes back to the controller, which shows the message on the page.
  */
 public class HookManager {
     private final List<Hook> hooks = new ArrayList<>();
